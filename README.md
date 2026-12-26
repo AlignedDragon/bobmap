@@ -34,14 +34,14 @@ uv tool install git+https://github.com/AlignedDragon/bobmap
 
 ## What it maps
 
-- Packages (folders with `__init__.py`), at the top level or in `src/`. Tests, docs, examples and scripts are left out; add them with `--only`.
+- Packages (folders with `__init__.py`), at the top level or in `src/`. Tests, docs, examples and scripts are left out; add them with `--only`. Folders inside a package count even without `__init__.py`.
 - If there are no packages, folders of loose scripts. An import like `from utils import x` is looked up in the script's own folder, then in each folder above it.
 
-It reads your code and never runs it, except for `--test` and the agent. The map makes no network requests unless you pass `--web-fonts`.
+It reads your code and never runs it, except for `--test`, the agent, and contract types of your own (Import Linter's `contract_types`). The map makes no network requests unless you pass `--web-fonts`.
 
 ## Rules
 
-Rules are [Import Linter contracts](https://import-linter.readthedocs.io/en/stable/contract_types/), in `.importlinter`, `setup.cfg` or `pyproject.toml`. All contract types work. For example, `.importlinter`:
+Rules are [Import Linter contracts](https://import-linter.readthedocs.io/en/stable/contract_types/), in `.importlinter`, `setup.cfg` or `pyproject.toml`. All contract types work, and so do `exclude_type_checking_imports` and `include_external_packages`. Packages outside the project are not drawn: if one breaks a rule, the map says so in a note. For example, `.importlinter`:
 
 ```ini
 [importlinter]
@@ -72,7 +72,7 @@ A module is red if it misses any limit. A package's colour is darker the larger 
 ## Limits
 
 - `import-linter` is pinned to an exact version, because bobmap uses its internals.
-- A file that uses newer syntax than the Python running bobmap is listed as not parsing. Pick a newer one with `uv tool install --python 3.13 …`.
+- A file that does not parse is listed and the rest is mapped. That includes syntax newer than the Python running bobmap. Pick a newer one with `uv tool install --python 3.13 …`.
 - Imports made with `importlib` or built from strings are not seen.
 - What-if starts from your last commit, not from unsaved edits.
 

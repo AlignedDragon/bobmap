@@ -1,12 +1,13 @@
 """Per-module and per-function complexity, coverage, CRAP and mutation score."""
 from __future__ import annotations
 
+import ast
 import json
 from pathlib import Path
 
 from radon.visitors import ComplexityVisitor
 
-from .graph import PYTHON, read_source
+from .graph import PYTHON, read_source, shown_path
 
 # mutmut 3 exit codes. Anything else (None = not run yet, 34 = skipped, ...) is left out of the score.
 CAUGHT = {1, 3, 24, 36, -24, 152, 255, 37}  # killed by a failing test, a timeout or the type checker
@@ -14,21 +15,33 @@ TOP_LEVEL = "(top-level code)"
 MISSED = {0, 5, 33}  # survived, or no test reached it
 
 
+def _definitions(tree: ast.AST):
+    """(qualified name, node) of every function, also inside other functions and classes. Names as in coverage.py."""
+    todo = [(tree, "")]
+    while todo:
+        node, prefix = todo.pop()
+        for child in ast.iter_child_nodes(node):
+            inner = prefix
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                inner = f"{prefix}{child.name}."
+                if not isinstance(child, ast.ClassDef):
+                    yield inner[:-1], child
+            todo.append((child, inner))
+
+
 def _functions(path: Path, shown: str, warnings: list[str]):
     """(qualified name, line, complexity) of every function and method, and of the top-level code."""
     try:
-        visitor = ComplexityVisitor.from_code(read_source(path))
+        tree = ast.parse(read_source(path))
+        # radon leaves the functions inside a function out of its complexity, so each is counted once.
+        found = {(name, node.lineno): ComplexityVisitor.from_ast(node).functions[0].complexity for name, node in _definitions(tree)}
+        top_level = ComplexityVisitor.from_ast(tree).complexity
     except (SyntaxError, ValueError, RecursionError):
         if not any(w.startswith(f"{shown} ") for w in warnings):  # the import scan may have said so already
             warnings.append(f"{shown} does not parse on {PYTHON}: its functions are missing")
         return []
-    found = {}
-    for b in visitor.blocks:
-        for f in [b] if hasattr(b, "is_method") else b.methods:
-            name = f"{f.classname}.{f.name}" if f.classname else f.name
-            found[name, f.lineno] = f.complexity
-    if visitor.complexity > 1:  # scripts keep their loops and branches outside any function
-        found[TOP_LEVEL, 1] = visitor.complexity
+    if top_level > 1:  # scripts keep their loops and branches outside any function
+        found[TOP_LEVEL, 1] = top_level
     return sorted(((n, line, c) for (n, line), c in found.items()), key=lambda x: x[1])
 
 
@@ -37,7 +50,7 @@ def _coverage(root: Path, warnings: list[str]) -> dict[Path, dict]:
     if not report.exists():
         return {}
     try:
-        files = json.loads(report.read_text())["files"]
+        files = json.loads(report.read_text(encoding="utf-8"))["files"]
     except (ValueError, KeyError):
         warnings.append("coverage.json is not a coverage.py JSON report: ignored")
         return {}
@@ -48,11 +61,15 @@ def _coverage(root: Path, warnings: list[str]) -> dict[Path, dict]:
     return found
 
 
-def _mutation(root: Path) -> dict[Path, tuple[int, int]]:
+def _mutation(root: Path, warnings: list[str]) -> dict[Path, tuple[int, int]]:
     out = {}
     base = root / "mutants"
     for meta in base.rglob("*.py.meta") if base.is_dir() else []:
-        codes = json.loads(meta.read_text()).get("exit_code_by_key", {}).values()
+        try:
+            codes = json.loads(meta.read_text(encoding="utf-8")).get("exit_code_by_key", {}).values()
+        except (ValueError, AttributeError):  # e.g. mutmut was stopped while writing it
+            warnings.append(f"{meta.relative_to(root)} is not a mutmut result: ignored")
+            continue
         caught, missed = sum(c in CAUGHT for c in codes), sum(c in MISSED for c in codes)
         if caught + missed:
             out[(root / meta.relative_to(base).with_suffix("")).resolve()] = caught, caught + missed
@@ -65,10 +82,10 @@ def crap(complexity: int, covered: float) -> float:
 
 
 def measure(root: Path, files: dict[str, Path], warnings: list[str]) -> dict[str, dict]:
-    coverage, mutation = _coverage(root, warnings), _mutation(root)
+    coverage, mutation = _coverage(root, warnings), _mutation(root, warnings)
     out = {}
     for module, path in files.items():
-        shown, path = str(path.relative_to(root)), path.resolve()
+        shown, path = shown_path(path, root), path.resolve()
         cov = coverage.get(path)
         file_pct = cov["summary"]["percent_covered"] if cov else None
         regions = cov.get("functions", {}) if cov else {}

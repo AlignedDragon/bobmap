@@ -17,7 +17,10 @@ AGENT_SECONDS = 900
 
 
 def _git(root: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    try:
+        r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        raise ProjectError("what-if needs git, and it is not installed") from None
     if r.returncode:
         raise ProjectError(f"git {args[0]}: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -32,10 +35,11 @@ def what_if(root: Path, options: dict, agent: str, prompt: str) -> dict:
         tree = Path(tmp).resolve() / root.name
         _git(root, "worktree", "add", "--detach", str(tree))
         try:
+            start = _git(tree, "rev-parse", "HEAD")  # the agent may commit, which moves HEAD
             copy = tree / root.relative_to(top)
             before = _edges(collect(copy, **options))  # not the live graph, which may hold uncommitted edits
             try:
-                run = subprocess.run([*shlex.split(agent), prompt], cwd=copy, capture_output=True, text=True,
+                run = subprocess.run([*shlex.split(agent), prompt], cwd=copy, capture_output=True, encoding="utf-8", errors="replace",
                                      stdin=subprocess.DEVNULL, timeout=AGENT_SECONDS)
             except FileNotFoundError:
                 raise ProjectError(f"agent command not found: {agent}") from None
@@ -43,14 +47,15 @@ def what_if(root: Path, options: dict, agent: str, prompt: str) -> dict:
                 raise ProjectError(f"the agent did not finish in {AGENT_SECONDS // 60} minutes") from None
             if run.returncode:
                 raise ProjectError(f"the agent exited with {run.returncode}: {(run.stderr or run.stdout)[-600:]}")
-            after = _edges(collect(copy, **options))
+            result = collect(copy, **options)
+            after = _edges(result)
             _git(tree, "add", "-A")
-            changed = _git(tree, "diff", "--cached", "--stat", "HEAD")
+            changed = _git(tree, "diff", "--cached", "--stat", start)
         finally:
             subprocess.run(["git", "-C", str(root), "worktree", "remove", "--force", str(tree)], capture_output=True)
     return {"added": sorted(after.keys() - before.keys()), "removed": sorted(before.keys() - after.keys()),
             "broken": sorted((*e, r) for e, rs in after.items() for r in rs - before.get(e, set())),
-            "changed": changed}
+            "changed": changed, "warnings": result["warnings"]}  # e.g. a rule that names a module that is gone
 
 
 def _edges(data: dict) -> dict[tuple[str, str], set[str]]:
@@ -86,6 +91,9 @@ def make_server(root: Path, options: dict, agent: str | None, port: int, web_fon
                 self.send(200, page(collect(root, **options), live, web_fonts), "text/html")
             except ProjectError as e:
                 self.send(500, str(e), "text/plain")
+            except Exception as e:
+                traceback.print_exc()
+                self.send(500, f"{type(e).__name__}: {e}", "text/plain")
 
         def do_POST(self):
             if not self.local():

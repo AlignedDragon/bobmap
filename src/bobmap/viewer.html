@@ -82,7 +82,7 @@ th.n,td.n{text-align:right;font-family:var(--mono);font-size:13px;white-space:no
 <script>{
 const $ = id => document.getElementById(id);
 const D = JSON.parse($('data').textContent), LIVE = JSON.parse($('live').textContent), M = D.modules, L = D.limits;
-const ROOT = D.tops.length === 1 ? D.tops[0] : '';           // '' is the overview of several top-level folders
+const ROOT = D.tops.length === 1 && M[D.tops[0]].pkg ? D.tops[0] : '';   // '' is the overview of the top-level folders and files
 let here = ROOT, picked = null, view = null, fit = null, viz = null;
 
 // Small DOM helper. Text always goes in as text, never as markup.
@@ -316,7 +316,7 @@ if (LIVE) {
     try {
       const r = await (await fetch('/whatif', { method: 'POST', headers: { 'X-Bobmap': LIVE.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) })).json();
       const list = (t, rows) => `${t} (${rows.length})\n${rows.map(x => '  ' + x).join('\n') || '  none'}`;
-      out.textContent = r.error ?? [list('New rule breaks', r.broken.map(([a, b, rule]) => `${a} → ${b}   ${rule}`)), list('Imports added', r.added.map(x => x.join(' → '))), list('Imports removed', r.removed.map(x => x.join(' → '))), 'Files changed\n' + (r.changed || '  none')].join('\n\n');
+      out.textContent = r.error ?? [...(r.warnings.length ? [list('Warnings: these may hide a rule break', r.warnings)] : []), list('New rule breaks', r.broken.map(([a, b, rule]) => `${a} → ${b}   ${rule}`)), list('Imports added', r.added.map(x => x.join(' → '))), list('Imports removed', r.removed.map(x => x.join(' → '))), 'Files changed\n' + (r.changed || '  none')].join('\n\n');
     } catch (err) { out.textContent = 'What-if failed: ' + err.message; } finally { b.disabled = false; }
   };
   addEventListener('keydown', e => { if (e.key === 'w' && !e.ctrlKey && !e.metaKey && !e.target.matches('input,select')) { e.preventDefault(); show(); } });

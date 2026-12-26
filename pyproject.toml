@@ -19,7 +19,8 @@ dependencies = [
 bobmap = "bobmap.cli:main"
 
 [dependency-groups]
-dev = ["pytest", "coverage"]
+dev = ["pytest", "pytest-cov", "coverage"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["real_python: use the real project_python"]

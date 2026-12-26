@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import __version__
 from .build import LIMITS, collect, page
-from .graph import ProjectError, discover
+from .graph import ProjectError, discover, skipped_dirs
 
 
 def project_python(root: Path) -> str:
@@ -26,13 +26,18 @@ def project_python(root: Path) -> str:
         for python in (home / "bin/python", home / "Scripts/python.exe"):
             if python.exists():
                 return str(python)
-    return shutil.which("python3") or shutil.which("python") or sys.executable
+    own = Path(sys.prefix).resolve() if sys.prefix != sys.base_prefix else None  # uvx puts this first on PATH
+    for folder in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        if folder and not (own and Path(folder).resolve().is_relative_to(own)):
+            if python := shutil.which("python3", path=folder) or shutil.which("python", path=folder):
+                return python
+    return sys.executable
 
 
 def _has_coverage_config(root: Path) -> bool:
     if (root / ".coveragerc").exists():
         return True
-    return any((root / f).exists() and mark in (root / f).read_text(errors="replace")
+    return any((root / f).exists() and mark in (root / f).read_text(encoding="utf-8", errors="replace")
                for f, mark in (("pyproject.toml", "[tool.coverage"), ("setup.cfg", "[coverage:"), ("tox.ini", "[coverage:")))
 
 
@@ -44,16 +49,20 @@ def run_tests(root: Path, include: list[str], pytest_args: str) -> None:
         rc = []
         if not _has_coverage_config(root):  # count files no test imports as 0%, not as missing
             packages, folders, loose = discover(root, include)
+            skip = [f"{d}/*" for d in skipped_dirs(root)] + ["*/site-packages/*", "*/node_modules/*"]
             where = [str(p) for p in ([root] if loose else [*packages, *folders])]
             conf = Path(tmp) / "coveragerc"
             conf.write_text("[run]\nsource =\n" + "".join(f"    {w}\n" for w in where)
-                            + "[report]\ninclude_namespace_packages = true\n")
+                            + "omit =\n" + "".join(f"    {s}\n" for s in skip)
+                            + "[report]\ninclude_namespace_packages = true\n", encoding="utf-8")
             rc = [f"--rcfile={conf}"]
         env = {**os.environ, "COVERAGE_FILE": str(Path(tmp) / "data")}
-        tests = subprocess.run([python, "-m", "coverage", "run", *rc, "-m", "pytest", *shlex.split(pytest_args)], cwd=root, env=env)
+        # pytest-cov would take over from the coverage run around it.
+        no_cov = [] if subprocess.run([python, "-c", "import pytest_cov"], capture_output=True).returncode else ["--no-cov"]
+        tests = subprocess.run([python, "-m", "coverage", "run", *rc, "-m", "pytest", *no_cov, *shlex.split(pytest_args)], cwd=root, env=env)
         if tests.returncode:
             print(f"bobmap: pytest exited with {tests.returncode}; the map uses the coverage it reached", file=sys.stderr)
-        report = subprocess.run([python, "-m", "coverage", "json", "-i", "-q", *rc, "-o", str(root / "coverage.json")], cwd=root, env=env)
+        report = subprocess.run([python, "-m", "coverage", "json", "-i", "-q", "--fail-under=0", *rc, "-o", str(root / "coverage.json")], cwd=root, env=env)
         if report.returncode:
             raise ProjectError("coverage recorded nothing, so coverage.json was not written")
 
