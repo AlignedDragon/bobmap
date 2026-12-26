@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{NAME}} map</title>
+<meta name="claude:search" content="Architecture map of the {{NAME}} Python code, made by bobmap. Click a package to drill down and a module to read its functions and code. Red arrows are imports that break a layer rule; node colours show CRAP, coverage, mutation score or complexity.">
+{{FONTS}}
+<style>
+:root{color-scheme:light;--paper:#FFFFFF;--ink:#14202B;--muted:#5A6978;--line:#DCE3EA;--frost:#EFF4F8;--accent:#145AC8;--red:#C81E1E;--display:"Newsreader",Georgia,serif;--body:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip}
+.page{max-width:1480px;margin:0 auto;padding:24px 20px 60px}
+h1{font:400 clamp(32px,4vw,46px)/1.05 var(--display);margin:8px 0 6px;overflow-wrap:anywhere}
+h2{font:500 21px/1.2 var(--display);margin:0 0 8px;overflow-wrap:anywhere}
+h3{font:600 15px/1.4 var(--body);margin:20px 0 4px}
+p{margin:0 0 8px}
+.pill{display:inline-block;font:12.5px var(--mono);color:var(--muted);background:var(--frost);border-radius:6px;padding:3px 8px}
+.small{font-size:13.5px;color:var(--muted)}
+.bad{color:var(--red)}
+button,input,select{font:15px var(--body);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:6px;min-height:40px;padding:6px 12px}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.link{border:0;padding:0;min-height:0;background:none;color:var(--accent);font:13.5px/1.5 var(--mono);text-align:left;overflow-wrap:anywhere}.link:hover{text-decoration:underline}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:16px 0 10px}
+.bar label{display:flex;align-items:center;gap:6px;font-size:14px;min-height:40px}
+.bar input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--accent)}
+.find{position:relative;flex:0 1 260px}.find input{width:100%}
+#hits{position:absolute;z-index:5;top:44px;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:6px;max-height:300px;overflow:auto}
+#hits button{display:block;width:100%;border:0;border-radius:0;text-align:left;font:13.5px var(--mono);overflow-wrap:anywhere}
+#hits button:hover,#hits button:focus{background:var(--frost)}
+nav{font:15px var(--mono);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;flex:1 1 280px}nav .link{font-size:15px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.map{position:relative;border:1px solid var(--line);border-radius:8px;height:min(74vh,820px);min-height:380px;overflow:hidden;touch-action:none;cursor:grab}
+.map svg{display:block;width:100%;height:100%}
+.map .zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:6px}
+.map .zoom button{width:40px;padding:0;font-size:18px}
+.map .note{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--muted)}
+.node{cursor:pointer}.node:hover path,.node:focus path,.node.on path{stroke-width:2.5}.node:focus{outline:none}
+.node.on path,.node:focus path{stroke:var(--accent)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0}
+.key i{display:inline-block;width:14px;height:14px;border:1px solid #8794A3;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.key i.arrow{height:0;width:22px;border:0;border-top:2.5px solid var(--red);vertical-align:4px;border-radius:0}
+aside{max-height:min(74vh,820px);overflow:auto;padding-right:4px}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--line);padding:7px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font:12px var(--mono);color:var(--muted);text-align:left;border-bottom:1px solid var(--ink);padding:5px 8px 5px 0}
+td{overflow-wrap:anywhere;border-bottom:1px solid var(--line);padding:6px 8px 6px 0;vertical-align:top}
+th.n,td.n{text-align:right;font-family:var(--mono);font-size:13px;white-space:nowrap}th:last-child,td:last-child{padding-right:0}
+#code{border:1px solid var(--line);border-radius:8px;margin-top:20px}
+#code header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font:14px var(--mono)}
+#code pre{margin:0;max-height:70vh;overflow:auto;font:13px/1.55 var(--mono);padding:10px 0;tab-size:4}
+#code pre div{display:flex;width:max-content;min-width:100%;padding-right:16px}
+#code pre b{flex:none;width:5em;padding-right:1.2em;text-align:right;color:var(--muted);font-weight:400;user-select:none}
+#code pre .hit{background:var(--frost)}#code pre .viol{background:#fde2e2}
+#ask{border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+#ask form{display:flex;flex-wrap:wrap;gap:8px}#ask input{flex:1 1 300px}
+#ask pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--mono);margin:10px 0 0}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}aside{max-height:none}.map{height:60vh}}
+</style></head><body><div class="page">
+<span class="pill" id="stamp"></span>
+<h1 id="title"></h1>
+<p id="sum"></p>
+<div id="warn" class="small"></div>
+<div class="bar">
+<nav id="crumbs" aria-label="Location"></nav>
+<div class="find"><input id="q" type="search" placeholder="Find a module" aria-label="Find a module" autocomplete="off"><div id="hits" hidden></div></div>
+<label>Colour by <select id="by"><option value="all">all limits</option><option value="crap">CRAP</option><option value="cov">coverage</option><option value="mut">mutation score</option><option value="cc">complexity</option></select></label>
+<label><input type="checkbox" id="totals">Import totals</label>
+<label><input type="checkbox" id="cyc">Cycle breakers</label>
+<button id="what" hidden>What if…</button>
+</div>
+<section id="ask" hidden><form><input id="prompt" aria-label="Describe a change" placeholder="Describe a change, for example: move the retry logic into utils"><button>Try it</button></form>
+<p class="small" id="asknote" style="margin:8px 0 0"></p><pre id="answer" hidden></pre></section>
+<div class="cols"><div>
+<div class="map" id="map"><div class="note" id="note">Drawing the map…</div><div class="zoom"><button data-z="0.8" aria-label="Zoom in">+</button><button data-z="1.25" aria-label="Zoom out">−</button><button data-z="0" aria-label="Fit to view">⤢</button></div></div>
+<div class="key small" id="key"></div></div>
+<aside id="side" aria-live="polite"></aside></div>
+<section id="code" hidden><header><span id="path"></span><button id="shut">Close</button></header><pre tabindex="0"></pre></section>
+</div>
+<script>{{VIZ}}</script>
+<script type="application/json" id="data">{{DATA}}</script>
+<script type="application/json" id="live">{{LIVE}}</script>
+<script>{
+const $ = id => document.getElementById(id);
+const D = JSON.parse($('data').textContent), LIVE = JSON.parse($('live').textContent), M = D.modules, L = D.limits;
+const ROOT = D.tops.length === 1 ? D.tops[0] : '';           // '' is the overview of several top-level folders
+let here = ROOT, picked = null, view = null, fit = null, viz = null;
+
+// Small DOM helper. Text always goes in as text, never as markup.
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const go = (name, label, line) => el('button', { className: 'link', textContent: label ?? name, onclick: () => open(name, line) });
+const inside = (name, scope) => scope === '' || name === scope || name.startsWith(scope + '.');
+const last = name => name.split('.').pop();
+const s = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
+const childOf = (name, scope) => {                            // the node that stands for `name` in this view
+  if (scope === '') return D.tops.find(t => inside(name, t)) ?? null;
+  return name.startsWith(scope + '.') ? scope + '.' + name.slice(scope.length + 1).split('.')[0] : null;
+};
+const kids = scope => scope === '' ? D.tops : Object.keys(M).filter(n => n !== scope && childOf(n, scope) === n);
+
+// A module's result for one measure: true = over the limit, false = fine, null = no data.
+const mut = m => m.mut ? Math.floor(100 * m.mut[0] / m.mut[1]) : null;
+const over = {
+  cov: m => m.cov == null ? null : m.cov < L.cov,
+  crap: m => m.crap == null ? null : m.crap > L.crap,
+  mut: m => m.mut ? mut(m) < L.mut : null,
+  cc: m => m.cc == null ? null : m.cc > L.cc,
+  all: m => { const r = [over.cov(m), over.crap(m), over.mut(m)].filter(x => x != null); return r.length ? r.some(Boolean) : over.cc(m); },
+};
+const tally = (scope, by) => {
+  const r = Object.keys(M).filter(n => inside(n, scope) && M[n].file).map(n => over[by](M[n])).filter(x => x != null);
+  return { bad: r.filter(Boolean).length, n: r.length };
+};
+const brief = (m, by) => ({
+  cov: m.cov != null && `cov ${Math.round(m.cov)}%`, crap: m.crap != null && `CRAP ${m.crap}`,
+  mut: m.mut && `mut ${mut(m)}%`, cc: m.cc != null && `complexity ${m.cc}`,
+})[by] || null;
+
+function dot() {
+  const by = $('by').value, q = t => '"' + t.replace(/[\\"]/g, '\\$&') + '"';
+  const out = ['digraph{rankdir=TB;nodesep=0.3;ranksep=0.6;node[shape=box,style="rounded,filled",fontname="Helvetica",fontsize=14,margin="0.16,0.09",color="#8794A3",penwidth=1.25];edge[color="#8794A3",arrowsize=0.7,fontname="Helvetica",fontsize=11]'];
+  for (const n of kids(here)) {
+    const m = M[n], t = tally(n, by);
+    const name = (here === '' ? n : last(n)) + (m.pkg ? '/' : '');
+    const line = !t.n ? (m.fns && !m.fns.length ? 'no functions' : 'no data') : m.pkg ? (t.bad ? `${t.bad} of ${t.n} over limit` : `all ${t.n} within limits`)
+      : by === 'all' ? (m.cov == null ? [brief(m, 'cc')] : [brief(m, 'cov'), brief(m, 'crap'), brief(m, 'mut')]).filter(Boolean).join(' · ') : brief(m, by);
+    const share = t.n ? t.bad / t.n : 0;
+    const fill = !t.n ? '#FFFFFF' : !t.bad ? '#E3F4E6' : share > .5 ? '#F7B9B9' : share > .2 ? '#FBD0D0' : '#FDE8E8';
+    out.push(`${q(n)}[label="${name.replace(/[\\"]/g, '\\$&')}\\n${line}",fillcolor="${fill}"]`);
+  }
+  const edges = new Map();
+  for (const [a, b, , broken] of D.imports) {
+    const x = childOf(a, here), y = childOf(b, here);
+    if (!x || !y || x === y) continue;
+    const k = x + '\n' + y, e = edges.get(k) ?? { x, y, n: 0, bad: 0 };
+    e.n++; if (broken.length) e.bad++; edges.set(k, e);
+  }
+  const cyc = new Set($('cyc').checked ? (D.cycles[here] ?? []).map(([a, b]) => childOf(a, here) + '\n' + childOf(b, here)) : []);
+  for (const [k, e] of edges) {
+    const at = [];
+    if (e.bad) at.push('color="#C81E1E",penwidth=2.5');
+    if ($('totals').checked) at.push(`label=" ${e.n} "`);
+    if (cyc.has(k)) at.push('style=dashed');
+    out.push(`${q(e.x)}->${q(e.y)}[${at}]`);
+  }
+  return out.join('\n') + '}';
+}
+
+const box = () => { const svg = $('map').querySelector('svg'); if (svg) svg.setAttribute('viewBox', [view.x, view.y, view.w, view.h].join(' ')); };
+async function draw() {
+  $('map').querySelector('svg')?.remove();
+  $('note').hidden = true;
+  try {
+    viz ??= await Viz.instance();
+    const svg = viz.renderSVGElement(dot());
+    $('map').querySelector('svg')?.remove();                  // a second draw may have finished while Viz loaded
+    svg.removeAttribute('width'); svg.removeAttribute('height');
+    svg.querySelectorAll('g > title').forEach(t => { if (t.parentNode.classList.contains('graph')) t.remove(); });
+    $('map').prepend(svg);
+    const b = svg.querySelector('g').getBBox(), t = svg.querySelector('g').transform.baseVal.consolidate().matrix;
+    fit = { x: b.x + t.e - 12, y: b.y + t.f - 12, w: b.width + 24, h: b.height + 24 };
+    const r = $('map').getBoundingClientRect(), k = Math.max(fit.w / r.width, fit.h / r.height, 0.75);   // never blow a small map up
+    const w = r.width * k, h = r.height * k;
+    fit = { x: fit.x - (w - fit.w) / 2, y: fit.y - (h - fit.h) / 2, w, h };
+    view = { ...fit }; box();
+    svg.querySelectorAll('.node').forEach(node => {
+      const name = node.querySelector('title').textContent, m = M[name];
+      node.dataset.name = name; node.setAttribute('tabindex', 0); node.setAttribute('role', 'button');
+      node.setAttribute('aria-label', name + (m.pkg ? ', package' : ', module'));
+      node.querySelector('title').textContent = name;
+      node.classList.toggle('on', name === picked);
+      const act = alt => alt && M[name].file ? (pick(name), code(name)) : m.pkg ? enter(name) : pick(name);
+      node.addEventListener('click', e => { if (!dragged) act(e.altKey); });
+      node.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e.altKey); } });
+    });
+    svg.querySelectorAll('.edge title').forEach(t => { t.textContent = t.textContent.replace('->', ' imports '); });
+  } catch (err) {
+    $('note').hidden = false; $('note').textContent = `The graph could not be drawn here (${err.message}). The lists beside it still work.`;
+  }
+}
+
+function crumbs() {
+  const c = $('crumbs'); c.replaceChildren();
+  const trail = ROOT === '' ? [''] : [];
+  if (here !== '') {
+    const top = D.tops.find(t => inside(here, t)) ?? here;
+    trail.push(top);
+    here.slice(top.length + 1).split('.').filter(Boolean).forEach(p => trail.push(trail.at(-1) + '.' + p));
+  }
+  trail.forEach((n, i) => {
+    const label = n === '' ? D.name : i && trail[i - 1] !== '' ? last(n) : n;
+    if (i) c.append(el('span', { className: 'small', textContent: '/' }));
+    c.append(i === trail.length - 1 ? el('span', { textContent: label }) : el('button', { className: 'link', textContent: label, onclick: () => enter(n) }));
+  });
+}
+
+const fnTable = (rows, withModule) => {
+  const scored = rows.some(r => r.f[4] != null);
+  const t = el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Function' }), el('th', { className: 'n', textContent: 'Cplx' }),
+    scored ? el('th', { className: 'n', textContent: 'Cov' }) : null, scored ? el('th', { className: 'n', textContent: 'CRAP' }) : null)));
+  t.append(el('tbody', {}, ...rows.map(({ n, f: [name, line, cc, cov, crap] }) => el('tr', {},
+    el('td', {}, el('button', { className: 'link', textContent: name, onclick: () => open(n, line) }), withModule ? el('div', { className: 'small', textContent: n }) : null),
+    el('td', { className: 'n' + (crap == null && cc > L.cc ? ' bad' : ''), textContent: cc }),
+    scored ? el('td', { className: 'n', textContent: cov == null ? '–' : cov + '%' }) : null,
+    scored ? el('td', { className: 'n' + (crap > L.crap ? ' bad' : ''), textContent: crap ?? '–' }) : null))));
+  return t;
+};
+const more = (items, max, make) => {                         // long lists: first few, then a button for the rest
+  const ul = el('ul', {}, ...items.slice(0, max).map(make));
+  if (items.length > max) { const b = el('button', { textContent: `Show all ${items.length}`, onclick: () => { b.parentNode.remove(); ul.append(...items.slice(max).map(make)); } }); ul.append(el('li', {}, b)); }
+  return ul;
+};
+
+function side() {
+  const out = $('side'); out.replaceChildren(); out.scrollTop = 0;
+  if (picked) {
+    const m = M[picked];
+    out.append(el('h2', { textContent: last(picked) }), el('p', { className: 'small', textContent: m.file ?? picked }));
+    if (m.file) out.append(el('button', { textContent: 'Read the code', onclick: () => code(picked) }));
+    const rows = [['Coverage', m.cov == null ? 'no data' : m.cov + '%', `at least ${L.cov}%`, over.cov(m)], ['Highest CRAP', m.crap ?? 'no data', `at most ${L.crap}`, over.crap(m)],
+      ['Mutation score', m.mut ? `${mut(m)}% (${m.mut[0]}/${m.mut[1]})` : 'no data', `at least ${L.mut}%`, over.mut(m)], ['Highest complexity', m.cc ?? 'no data', m.crap == null ? `at most ${L.cc}` : 'counted in CRAP', m.crap == null && over.cc(m)]];
+    out.append(el('h3', { textContent: 'Measures' }), el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Measure' }), el('th', { className: 'n', textContent: 'Value' }), el('th', { className: 'n', textContent: 'Limit' }))),
+      el('tbody', {}, ...rows.map(([a, b, c, bad]) => el('tr', {}, el('td', { textContent: a }), el('td', { className: 'n' + (bad ? ' bad' : ''), textContent: b }), el('td', { className: 'n', textContent: c }))))));
+    if (m.fns?.length) out.append(el('h3', { textContent: 'Functions' }), fnTable([...m.fns].sort((a, b) => (b[4] ?? b[2]) - (a[4] ?? a[2])).map(f => ({ n: picked, f }))));
+    for (const [title, i, j] of [['Imports', 0, 1], ['Imported by', 1, 0]]) {
+      const list = D.imports.filter(e => e[i] === picked);
+      out.append(el('h3', { textContent: `${title} (${list.length})` }), list.length ? more(list, 12, e => el('li', {}, go(e[j]),
+        ...e[3].map(r => el('div', { className: 'small bad', textContent: `breaks “${D.rules[r].name}”` })))) : el('p', { className: 'small', textContent: 'None in this project.' }));
+    }
+    return;
+  }
+  out.append(el('h2', { textContent: here === '' ? 'Whole project' : here }));
+  if (M[here]?.src?.trim()) out.append(el('button', { textContent: 'Read __init__.py', onclick: () => code(here) }));
+  const bad = D.imports.filter(e => e[3].length && inside(e[0], here));
+  out.append(el('h3', { textContent: D.rules.length ? `Imports that break a rule (${bad.length})` : 'Rules' }));
+  if (!D.rules.length) out.append(el('p', { className: 'small', textContent: 'This project has no Import Linter rules, so no arrow can be red.' }));
+  else if (!bad.length) out.append(el('p', { className: 'small', textContent: `None here. ${s(D.rules.length, 'rule')} checked.` }));
+  else out.append(more(bad, 8, ([a, b, lines, rs]) => el('li', {}, go(a, a, lines[0]), el('span', { className: 'small', textContent: ' imports ' }), go(b),
+    el('div', { className: 'small bad', textContent: rs.map(r => D.rules[r].name).join('; ') }))));
+  const fns = Object.keys(M).filter(n => inside(n, here)).flatMap(n => (M[n].fns ?? []).map(f => ({ n, f })));
+  fns.sort((a, b) => (b.f[4] ?? b.f[2]) - (a.f[4] ?? a.f[2]));
+  if (fns.length) out.append(el('h3', { textContent: 'Worst functions' }), fnTable(fns.slice(0, 12), true));
+}
+
+function key() {
+  const by = $('by').value, k = $('key'); k.replaceChildren();
+  const any = f => Object.values(M).some(m => m[f] != null);
+  const want = { all: any('cov') ? `coverage ≥ ${L.cov}%, CRAP ≤ ${L.crap}` + (any('mut') ? `, mutation ≥ ${L.mut}%` : '') : `complexity ≤ ${L.cc}`, cov: `coverage ≥ ${L.cov}%`, crap: `CRAP ≤ ${L.crap}`, mut: `mutation ≥ ${L.mut}%`, cc: `complexity ≤ ${L.cc}` }[by];
+  for (const [c, t] of [['#E3F4E6', want], ['#FBD0D0', 'over a limit (darker: a larger share of the package)'], ['#FFFFFF', 'no data']]) {
+    const i = el('i'); i.style.background = c; k.append(el('span', {}, i, t));
+  }
+  k.append(el('span', {}, el('i', { className: 'arrow' }), 'import that breaks a rule'));
+  k.append(el('span', { textContent: 'Click a package to go in, a module for details. Alt-click for code.' }));
+}
+
+function code(name, line) {
+  const m = M[name]; if (m?.src == null) return;
+  $('path').textContent = m.file; $('code').hidden = false;
+  const bad = new Set(D.imports.filter(e => e[0] === name && e[3].length).flatMap(e => e[2]));
+  $('code').querySelector('pre').replaceChildren(...m.src.split('\n').map((t, i) =>
+    el('div', { className: bad.has(i + 1) ? 'viol' : i + 1 === line ? 'hit' : '' }, el('b', { textContent: i + 1 }), t || ' ')));
+  const pre = $('code').querySelector('pre'), row = pre.children[(line ?? 1) - 1];
+  $('code').scrollIntoView({ block: 'nearest' });
+  pre.scrollTop = line && row ? row.offsetTop - pre.offsetTop - 60 : 0;
+}
+
+const all = () => { crumbs(); key(); side(); return draw(); };
+function enter(scope) { here = scope; picked = null; $('code').hidden = true; all(); }
+function pick(name) { picked = name; side(); $('map').querySelectorAll('.node').forEach(n => n.classList.toggle('on', n.dataset.name === name)); }
+function open(name, line) {                                   // from a list or the search: show it in its own package
+  const parent = name.includes('.') && !D.tops.includes(name) ? name.split('.').slice(0, -1).join('.') : ROOT;
+  if (M[name].pkg) { here = name; picked = null; } else { here = parent; picked = name; }
+  all(); if (line) code(name, line); else $('code').hidden = true;
+}
+
+// Pan and zoom, by mouse, trackpad or touch.
+let dragged = false; const touches = new Map(), map = $('map');
+const zoom = (k, cx, cy) => { if (!view) return; const r = map.getBoundingClientRect(), fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
+  view = { x: view.x + view.w * fx * (1 - k), y: view.y + view.h * fy * (1 - k), w: view.w * k, h: view.h * k }; box(); };
+map.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .004), e.clientX, e.clientY); }, { passive: false });
+map.addEventListener('pointerdown', e => { if (e.target.closest('.zoom')) return; if (!touches.size) dragged = false; touches.set(e.pointerId, [e.clientX, e.clientY]); });
+addEventListener('pointermove', e => {
+  const p = touches.get(e.pointerId); if (!p || !view) return;
+  const dx = e.clientX - p[0], dy = e.clientY - p[1];
+  if (!dragged && Math.hypot(dx, dy) < 5) return;
+  dragged = true;
+  if (touches.size === 2) {
+    const o = [...touches].find(([id]) => id !== e.pointerId)[1];
+    zoom(Math.hypot(p[0] - o[0], p[1] - o[1]) / Math.max(1, Math.hypot(e.clientX - o[0], e.clientY - o[1])), o[0], o[1]);
+  } else { const r = map.getBoundingClientRect(); view.x -= dx * view.w / r.width; view.y -= dy * view.h / r.height; box(); }
+  touches.set(e.pointerId, [e.clientX, e.clientY]);
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => touches.delete(e.pointerId));
+map.querySelectorAll('.zoom button').forEach(b => b.onclick = () => { const r = map.getBoundingClientRect(), k = +b.dataset.z;
+  if (k) zoom(k, r.left + r.width / 2, r.top + r.height / 2); else if (fit) { view = { ...fit }; box(); } });
+
+$('by').onchange = () => { key(); draw(); }; $('totals').onchange = $('cyc').onchange = draw;
+$('shut').onclick = () => { $('code').hidden = true; };
+$('q').oninput = () => {
+  const t = $('q').value.trim().toLowerCase(), hits = t ? Object.keys(M).filter(n => n.toLowerCase().includes(t)).slice(0, 30) : [];
+  $('hits').hidden = !t;
+  $('hits').replaceChildren(...(hits.length ? hits.map(n => el('button', { textContent: n, onclick: () => { $('q').value = ''; $('hits').hidden = true; open(n); } })) : [el('button', { textContent: 'No module matches', disabled: true })]));
+};
+$('q').onkeydown = e => { if (e.key === 'Enter') $('hits').querySelector('button:not(:disabled)')?.click(); if (e.key === 'Escape') { $('q').value = ''; $('hits').hidden = true; } };
+document.addEventListener('click', e => { if (!e.target.closest('.find')) $('hits').hidden = true; });
+
+// What-if: only in the live map, because it runs a command on this machine.
+if (LIVE) {
+  $('what').hidden = false;
+  const show = () => { $('ask').hidden = !$('ask').hidden; if (!$('ask').hidden) $('prompt').focus(); };
+  $('what').onclick = show;
+  $('asknote').textContent = LIVE.agent ? `Runs “${LIVE.agent}” on a throwaway copy of your last commit. Your files are not touched.` : 'No agent set. Restart with --agent, for example: bobmap --agent "aider --yes --no-git --message"';
+  $('ask').querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const prompt = $('prompt').value.trim(), out = $('answer'), b = e.target.querySelector('button');
+    if (!prompt || !LIVE.agent) return;
+    out.hidden = false; out.textContent = 'The agent is working in a scratch copy…'; b.disabled = true;
+    try {
+      const r = await (await fetch('/whatif', { method: 'POST', headers: { 'X-Bobmap': LIVE.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }) })).json();
+      const list = (t, rows) => `${t} (${rows.length})\n${rows.map(x => '  ' + x).join('\n') || '  none'}`;
+      out.textContent = r.error ?? [list('New rule breaks', r.broken.map(([a, b, rule]) => `${a} → ${b}   ${rule}`)), list('Imports added', r.added.map(x => x.join(' → '))), list('Imports removed', r.removed.map(x => x.join(' → '))), 'Files changed\n' + (r.changed || '  none')].join('\n\n');
+    } catch (err) { out.textContent = 'What-if failed: ' + err.message; } finally { b.disabled = false; }
+  };
+  addEventListener('keydown', e => { if (e.key === 'w' && !e.ctrlKey && !e.metaKey && !e.target.matches('input,select')) { e.preventDefault(); show(); } });
+}
+
+const files = Object.values(M).filter(m => m.file).length, breaks = D.imports.filter(e => e[3].length).length, t = tally('', 'all');
+$('title').textContent = D.name + ' map.';
+$('stamp').textContent = [D.commit && `commit ${D.commit}`, D.date].filter(Boolean).join(' · ');
+$('sum').textContent = [s(files, 'module'), s(D.imports.length, 'import'), D.rules.length ? `${s(breaks, 'import')} breaking ${s(D.rules.length, 'rule')}` : 'no layer rules', `${t.bad} of ${t.n} modules over a limit`].join(' · ');
+$('warn').append(...D.warnings.map(w => el('p', { textContent: 'Note: ' + w })));
+all();
+}</script></body></html>
