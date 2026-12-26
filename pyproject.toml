@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bobmap"
+version = "0.1.0"
+description = "An Uncle Bob style architecture map for any Python project: broken layer rules, CRAP, coverage and mutation score on one drill-down graph."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = [
+  # Exact pin: bobmap uses Import Linter's rule classes and its bundled Viz.js, which are internal.
+  "import-linter==2.18",
+  "radon>=6.0.1",
+]
+
+[project.scripts]
+bobmap = "bobmap.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "pytest-cov", "coverage"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["real_python: use the real project_python"]
